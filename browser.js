@@ -620,6 +620,8 @@
 
             var badgeInfo = mediaBadgeInfo(status);
             if (badgeInfo) imgWrap.appendChild(el('div', 'jfSeerrBadge ' + badgeInfo.cls, badgeInfo.label));
+            var key = cardKey(item);
+            (cardRegistry[key] = (cardRegistry[key] || []).filter(function (w) { return w.isConnected; })).push(imgWrap);
             if (item.voteAverage) {
                 imgWrap.appendChild(el('div', 'jfSeerrRating', '★ ' + item.voteAverage.toFixed(1)));
             }
@@ -1004,6 +1006,30 @@
         // Set while an actor's filmography is on screen, so a refresh stays on it
         var showingPerson = null;
 
+        // Poster cards by title, so a change can update one badge instead of redrawing the list
+        var cardRegistry = {};
+        function cardKey(item) { return item.mediaType + ':' + item.id; }
+
+        function setCardBadge(imgWrap, status) {
+            var old = imgWrap.querySelector('.jfSeerrBadge');
+            if (old) old.remove();
+            var info = mediaBadgeInfo(status);
+            if (info) imgWrap.insertBefore(el('div', 'jfSeerrBadge ' + info.cls, info.label), imgWrap.querySelector('.jfSeerrRating') || imgWrap.querySelector('.jfSeerrCardOverlay'));
+        }
+
+        // Something about a title changed (requested, approved, removed...): refetch it and
+        // fix its badge in place, so the list keeps its scroll position and loaded pages.
+        // Screens that list requests themselves still need a redraw.
+        function afterChange(item) {
+            var key = cardKey(item);
+            delete detailCache[key];
+            getDetail(item.mediaType, item.id).then(function (d) {
+                var status = d.mediaInfo && d.mediaInfo.status;
+                (cardRegistry[key] || []).forEach(function (w) { if (w.isConnected) setCardBadge(w, status); });
+            }).catch(function (err) { console.error(err); });
+            if (!searchQuery && !showingPerson && (view === 'requests' || view === 'discover')) refreshView();
+        }
+
         // Redraws the current screen after something changed (e.g. a request was made)
         function refreshView() {
             if (showingPerson) showPerson(showingPerson);
@@ -1167,7 +1193,7 @@
                     pushed = false;
                     if (skipBack !== true) { try { history.back(); } catch (e) { /* ignore */ } }
                 }
-                if (dirty) { dirty = false; refreshView(); }
+                if (dirty) { dirty = false; afterChange(item); }
             }
             overlay.__jfClose = function () { closeModal(true); };
 
@@ -1593,8 +1619,7 @@
                         primaryBtn.textContent = 'Requested';
                         cancelBtn.textContent = 'Done';
                         cancelBtn.disabled = false;
-                        delete detailCache[item.mediaType + ':' + item.id];
-                        refreshView();
+                        afterChange(item);
                         setTimeout(closeModal, 1200);
                     })
                     .catch(function (err) {

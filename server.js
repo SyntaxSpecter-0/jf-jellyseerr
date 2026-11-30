@@ -259,9 +259,11 @@ function sendToast(jellyfinUserId, title, text) {
     return sent;
 }
 
-// Jellyseerr notification_type -> message. Extend here for approved/declined.
+// Jellyseerr notification_type -> pop-up shown to the requester
 var NOTIFY_TYPES = {
-    MEDIA_AVAILABLE: { text: 'is now available to watch.' }
+    MEDIA_AVAILABLE: { header: 'Request available', text: 'is now available to watch.' },
+    MEDIA_APPROVED: { header: 'Request approved', text: 'was approved and will be added soon.' },
+    MEDIA_DECLINED: { header: 'Request declined', text: 'was declined.' }
 };
 
 jf.routes.post('/webhook/jellyseerr', function (req, res) {
@@ -285,7 +287,7 @@ jf.routes.post('/webhook/jellyseerr', function (req, res) {
     if (!jfUserId) return res.json({ ok: true, ignored: true, reason: 'requester has no Jellyfin user' });
 
     var title = String(body.subject || 'Your request');
-    var sent = sendToast(jfUserId, 'Request available', title + ' ' + rule.text);
+    var sent = sendToast(jfUserId, rule.header, title + ' ' + rule.text);
     return res.json({ ok: true, notified: sent });
 });
 
