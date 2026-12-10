@@ -56,8 +56,9 @@ function seerrCall(method, path, body, actAsUserId) {
     var opts = {
         headers: {
             'X-Api-Key': jf.vars['JELLYSEERR_API_KEY'] || '',
-            'Content-Type': 'application/json'
-        },
+            'Content-Type': 'application/json',
+            'Accept-Encoding': 'identity'
+            },
         timeout: 15000
     };
     if (actAsUserId && isId(actAsUserId)) opts.headers['X-Api-User'] = String(actAsUserId);
