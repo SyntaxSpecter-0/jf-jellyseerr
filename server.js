@@ -69,12 +69,15 @@ function seerrCall(method, path, body, actAsUserId) {
 
     var data = null;
     try {
-        data = resp.body ? JSON.parse(resp.body) : null;
-    } catch (e) {
-        if (resp.ok) {
-            jf.log.error('jellyseerr-requests: bad JSON from Jellyseerr for ' + method + ' ' + path);
-            return { ok: false, status: 502, error: 'Jellyseerr returned invalid JSON' };
-        }
+        data = resp.body ? (typeof resp.json === 'function' ? resp.json() : JSON.parse(resp.body)) : null;
+    } catch (e) { /* handled below */ }
+    if (resp.ok && resp.body && data === null) {
+        jf.log.error('jellyseerr-requests: bad JSON from Jellyseerr for ' + method + ' ' + path +
+            (typeof resp.header === 'function'
+                ? ' (content-type: ' + (resp.header('Content-Type') || 'unknown') +
+                    ', encoding: ' + (resp.header('Content-Encoding') || 'identity') + ')'
+                : ''));
+        return { ok: false, status: 502, error: 'Jellyseerr returned invalid JSON' };
     }
 
     if (!resp.ok) {
