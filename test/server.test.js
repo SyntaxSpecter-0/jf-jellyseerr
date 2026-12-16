@@ -198,7 +198,10 @@ test('webhook: off by default, secret required, sends styled request notificatio
     const vars = { JELLYSEERR_URL: 'http://seerr', JELLYSEERR_API_KEY: 'k', JELLYFIN_URL: 'http://jf', NOTIFY_ENABLED: 'true', WEBHOOK_SECRET: 'sekret' };
     const s = load({
         vars,
-        responses: { '/api/v1/request/7': { id: 7, requestedBy: { id: 1, jellyfinUserId: JF_ID } } }
+        responses: {
+            '/api/v1/request/7': { id: 7, requestedBy: { id: 1 } },
+            '/api/v1/user/1': { id: 1, jellyfinUserId: JF_ID }
+        }
     });
     const hook = (auth, body) => call(s, 'post', '/webhook/jellyseerr', { headers: auth ? { Authorization: auth } : {}, body });
     const evt = { notification_type: 'MEDIA_AVAILABLE', subject: 'Show (2011)', request: { request_id: '7' } };
@@ -213,6 +216,8 @@ test('webhook: off by default, secret required, sends styled request notificatio
         body: 'Show (2011) is now available to watch.',
         type: 'success'
     });
+    assert.ok(s.w.calls.some(c => c.url === 'http://seerr/api/v1/user/1'),
+        'Jellyseerr 2.7.3 requester must be resolved through the user endpoint');
     // approved / declined get their own wording; other event types stay silent
     hook('sekret', Object.assign({}, evt, { notification_type: 'MEDIA_DECLINED' }));
     assert.deepStrictEqual([s.w.toasts[1].title, s.w.toasts[1].body, s.w.toasts[1].type],

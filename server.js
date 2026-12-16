@@ -281,9 +281,15 @@ jf.routes.post('/webhook/jellyseerr', function (req, res) {
     if (!rule || !isId(requestId)) return res.json({ ok: true, ignored: true });
 
     // The webhook only carries Jellyseerr usernames; the request itself knows
-    // the requester's linked Jellyfin user id.
+    // the requester. Jellyseerr 2.7.3 omits jellyfinUserId from this response,
+    // so resolve the full user when needed.
     var r = seerrCall('GET', '/api/v1/request/' + requestId);
-    var jfUserId = r.ok && r.data && r.data.requestedBy && r.data.requestedBy.jellyfinUserId;
+    var requester = r.ok && r.data && r.data.requestedBy;
+    var jfUserId = requester && requester.jellyfinUserId;
+    if (!jfUserId && requester && isId(requester.id)) {
+        var u = seerrCall('GET', '/api/v1/user/' + requester.id);
+        jfUserId = u.ok && u.data && u.data.jellyfinUserId;
+    }
     if (!jfUserId) return res.json({ ok: true, ignored: true, reason: 'requester has no Jellyfin user' });
 
     var title = String(body.subject || 'Your request');
