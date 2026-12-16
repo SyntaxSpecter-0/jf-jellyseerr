@@ -204,7 +204,11 @@ test('webhook: off by default, secret required, sends styled request notificatio
         }
     });
     const hook = (auth, body) => call(s, 'post', '/webhook/jellyseerr', { headers: auth ? { Authorization: auth } : {}, body });
-    const evt = { notification_type: 'MEDIA_AVAILABLE', subject: 'Show (2011)', request: { request_id: '7' } };
+    const evt = {
+        notification_type: 'MEDIA_AVAILABLE',
+        subject: 'Show (2011)',
+        request: { request_id: '7', requestedBy_email: 'bob', requestedBy_username: 'bob' }
+    };
     assert.strictEqual(hook(null, evt).status, 401);
     assert.strictEqual(hook('wrong', evt).status, 401);
     assert.deepStrictEqual(hook('sekret', { notification_type: 'TEST_NOTIFICATION' }).body, { ok: true, ignored: true });
@@ -216,8 +220,8 @@ test('webhook: off by default, secret required, sends styled request notificatio
         body: 'Show (2011) is now available to watch.',
         type: 'success'
     });
-    assert.ok(s.w.calls.some(c => c.url === 'http://seerr/api/v1/user/1'),
-        'Jellyseerr 2.7.3 requester must be resolved through the user endpoint');
+    assert.ok(s.w.calls.some(c => c.url.includes('/api/v1/user?') && c.url.includes('q=bob')),
+        'Jellyseerr 2.7.3 requester must be resolved from its webhook identity');
     // approved / declined get their own wording; other event types stay silent
     hook('sekret', Object.assign({}, evt, { notification_type: 'MEDIA_DECLINED' }));
     assert.deepStrictEqual([s.w.toasts[1].title, s.w.toasts[1].body, s.w.toasts[1].type],

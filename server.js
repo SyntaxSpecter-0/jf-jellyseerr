@@ -266,6 +266,28 @@ var NOTIFY_TYPES = {
     MEDIA_DECLINED: { header: 'Request declined', text: 'was declined.', type: 'error' }
 };
 
+function webhookJellyfinUserId(request) {
+    if (request.requestedBy_jellyfinUserId) return request.requestedBy_jellyfinUserId;
+
+    var email = String(request.requestedBy_email || '').toLowerCase();
+    var name = String(request.requestedBy_username || '').toLowerCase();
+    var query = email || name;
+    if (!query) return '';
+
+    var r = seerrCall('GET', '/api/v1/user?take=20&skip=0&q=' + encodeURIComponent(query));
+    var users = (r.ok && r.data && r.data.results) || [];
+    for (var i = 0; i < users.length; i++) {
+        var u = users[i];
+        if ((email && String(u.email || '').toLowerCase() === email) ||
+            (name && (String(u.displayName || '').toLowerCase() === name ||
+                String(u.username || '').toLowerCase() === name ||
+                String(u.jellyfinUsername || '').toLowerCase() === name))) {
+            return u.jellyfinUserId || '';
+        }
+    }
+    return '';
+}
+
 jf.routes.post('/webhook/jellyseerr', function (req, res) {
     if (!notifyEnabled()) return res.status(404).json({ error: 'Not found' });
 
@@ -280,15 +302,17 @@ jf.routes.post('/webhook/jellyseerr', function (req, res) {
     var requestId = body.request && body.request.request_id;
     if (!rule || !isId(requestId)) return res.json({ ok: true, ignored: true });
 
-    // The webhook only carries Jellyseerr usernames; the request itself knows
-    // the requester. Jellyseerr 2.7.3 omits jellyfinUserId from this response,
-    // so resolve the full user when needed.
-    var r = seerrCall('GET', '/api/v1/request/' + requestId);
-    var requester = r.ok && r.data && r.data.requestedBy;
-    var jfUserId = requester && requester.jellyfinUserId;
-    if (!jfUserId && requester && isId(requester.id)) {
-        var u = seerrCall('GET', '/api/v1/user/' + requester.id);
-        jfUserId = u.ok && u.data && u.data.jellyfinUserId;
+    // Jellyseerr 2.7.3's default webhook carries the requester's email/name,
+    // while newer Seerr templates may carry the linked Jellyfin id directly.
+    var jfUserId = webhookJellyfinUserId(body.request);
+    if (!jfUserId) {
+        var requestResult = seerrCall('GET', '/api/v1/request/' + requestId);
+        var requester = requestResult.ok && requestResult.data && requestResult.data.requestedBy;
+        jfUserId = requester && requester.jellyfinUserId;
+        if (!jfUserId && requester && isId(requester.id)) {
+            var userResult = seerrCall('GET', '/api/v1/user/' + requester.id);
+            jfUserId = userResult.ok && userResult.data && userResult.data.jellyfinUserId;
+        }
     }
     if (!jfUserId) return res.json({ ok: true, ignored: true, reason: 'requester has no Jellyfin user' });
 
