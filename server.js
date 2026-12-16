@@ -277,6 +277,8 @@ function sendNotification(jellyfinUserId, title, text, type) {
 // Jellyseerr notification_type -> styled notification shown to the requester
 var NOTIFY_TYPES = {
     MEDIA_AVAILABLE: { header: 'Request available', text: 'is now available to watch.', type: 'success' },
+    MEDIA_PENDING: { header: 'Request submitted', text: 'is waiting for approval.', type: 'info' },
+    MEDIA_AUTO_APPROVED: { header: 'Request approved', text: 'was automatically approved and will be added soon.', type: 'success' },
     MEDIA_APPROVED: { header: 'Request approved', text: 'was approved and will be added soon.', type: 'info' },
     MEDIA_DECLINED: { header: 'Request declined', text: 'was declined.', type: 'error' }
 };

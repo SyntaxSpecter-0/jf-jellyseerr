@@ -78,7 +78,7 @@ The Jellyseerr/Seerr API key remains server-side.
 
 The Requests mod works without Notification Framework. Enable **Notification Framework** separately to use styled notifications, the notification bell, and in-session history.
 
-Notifications appear in the requester's active Jellyfin sessions when Jellyseerr or Seerr reports that a request is available, approved, or declined.
+Notifications appear in the requester's active Jellyfin sessions when Jellyseerr or Seerr reports that a request is pending approval, approved automatically or manually, declined, or available.
 
 1. Enable **Notification Framework** in JellyFrame.
 2. Open the **Jellyseerr Requests** settings.
@@ -91,7 +91,7 @@ Notifications appear in the requester's active Jellyfin sessions when Jellyseerr
    |---|---|
    | Webhook URL | `https://your-jellyfin/JellyFrame/mods/jellyseerr-requests/api/webhook/jellyseerr` |
    | Authorization Header | The configured Webhook Secret |
-   | Notification Types | Request Available, Request Approved, Request Declined |
+   | Notification Types | Request Pending Approval, Request Automatically Approved, Request Approved, Request Available, Request Declined |
 
 7. Keep the default webhook JSON payload.
 8. Enable and test the webhook.
