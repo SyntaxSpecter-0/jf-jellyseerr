@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - mod-entry.json
+      - notification-entry.json
       - scripts/merge_manifest.py
       - .github/workflows/merge-manifest.yml
 

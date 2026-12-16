@@ -3,7 +3,7 @@
   "name": "Jellyseerr Requests",
   "author": "claymaver",
   "description": "Jellyseerr / Seerr inside Jellyfin: a Home-screen tab with Discover, Movies/TV genre browsing, Upcoming, rich detail view (cast, trailer, play), per-user requests, approve/decline for managers, and issue reporting. API is gated by your Jellyfin login.",
-  "version": "4.6.2",
+  "version": "4.7.0",
   "jellyfin": "10.10+",
   "tags": [
     "requests",
@@ -14,8 +14,7 @@
   "serverJs": "https://raw.githubusercontent.com/SyntaxSpecter-0/jf-jellyseerr/main/server.js",
   "permissions": [
     "http",
-    "jellyfin.write",
-    "jellyfin.admin"
+    "jellyfin.write"
   ],
   "requires": [],
   "vars": [
@@ -42,8 +41,8 @@
     },
     {
       "key": "NOTIFY_ENABLED",
-      "name": "Notify when requests are available (optional)",
-      "description": "Shows a Jellyfin pop-up message to the requester (on any open session) when Jellyseerr reports their request is available. Needs the Jellyseerr webhook set up (see README). Only reaches people with Jellyfin open.",
+      "name": "Notify about request updates (optional)",
+      "description": "Shows a styled notification to the requester when Jellyseerr reports that a request was approved, declined, or became available. Needs the Jellyseerr webhook set up (see README).",
       "type": "boolean",
       "default": "false"
     },

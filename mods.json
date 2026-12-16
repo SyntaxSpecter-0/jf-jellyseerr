@@ -4,7 +4,7 @@
     "name": "Jellyseerr Requests",
     "author": "claymaver",
     "description": "Jellyseerr / Seerr inside Jellyfin: a Home-screen tab with Discover, Movies/TV genre browsing, Upcoming, rich detail view (cast, trailer, play), per-user requests, approve/decline for managers, and issue reporting. API is gated by your Jellyfin login.",
-    "version": "4.6.2",
+    "version": "4.7.0",
     "jellyfin": "10.10+",
     "tags": [
       "requests",
@@ -15,8 +15,7 @@
     "serverJs": "https://raw.githubusercontent.com/SyntaxSpecter-0/jf-jellyseerr/main/server.js",
     "permissions": [
       "http",
-      "jellyfin.write",
-      "jellyfin.admin"
+      "jellyfin.write"
     ],
     "requires": [],
     "vars": [
@@ -43,8 +42,8 @@
       },
       {
         "key": "NOTIFY_ENABLED",
-        "name": "Notify when requests are available (optional)",
-        "description": "Shows a Jellyfin pop-up message to the requester (on any open session) when Jellyseerr reports their request is available. Needs the Jellyseerr webhook set up (see README). Only reaches people with Jellyfin open.",
+        "name": "Notify about request updates (optional)",
+        "description": "Shows a styled notification to the requester when Jellyseerr reports that a request was approved, declined, or became available. Needs the Jellyseerr webhook set up (see README).",
         "type": "boolean",
         "default": "false"
       },
@@ -54,6 +53,62 @@
         "description": "Only used for notifications. Put the same value in Jellyseerr's webhook 'Authorization Header' field. Leave blank to disable.",
         "type": "text",
         "default": ""
+      }
+    ]
+  },
+  {
+    "id": "notify-dispatcher",
+    "name": "Notification Framework",
+    "author": "grimmdev",
+    "description": "Client-only styled toast notifications with a header bell and in-session history.",
+    "version": "1.0.1",
+    "jellyfin": "10.11+",
+    "tags": [
+      "ui",
+      "utility"
+    ],
+    "sourceUrl": "https://github.com/Jellyfin-PG/JellyFrame-Resources",
+    "previewUrl": "https://cdn.jsdelivr.net/gh/Jellyfin-PG/JellyFrame-Resources@main/mods/notification-framework.png",
+    "cssUrl": null,
+    "jsUrl": "https://raw.githubusercontent.com/SyntaxSpecter-0/jf-jellyseerr/main/Notification-framework-client.js",
+    "serverJs": "",
+    "permissions": [],
+    "requires": [],
+    "vars": [
+      {
+        "key": "POSITION",
+        "name": "Toast Position",
+        "description": "Where toasts appear: top-right, top-left, bottom-right, or bottom-left.",
+        "type": "text",
+        "default": "top-right"
+      },
+      {
+        "key": "MAX_TOASTS",
+        "name": "Max Visible Toasts",
+        "description": "Oldest toast is removed when this limit is exceeded.",
+        "type": "number",
+        "default": "5"
+      },
+      {
+        "key": "DEFAULT_TIMEOUT",
+        "name": "Default Toast Timeout (ms)",
+        "description": "How long each toast stays before auto-dismissing. Set to 0 for no auto-dismiss.",
+        "type": "number",
+        "default": "5000"
+      },
+      {
+        "key": "MAX_HISTORY",
+        "name": "Max Notification History",
+        "description": "How many notifications to keep in the bell panel for the current browser session.",
+        "type": "number",
+        "default": "50"
+      }
+    ],
+    "changelog": [
+      {
+        "version": "1.0.1",
+        "date": "2026-12-17",
+        "notes": "Client-only package for server mods using jf.jellyfin.notify; removes unauthenticated dispatcher routes."
       }
     ]
   },
@@ -97,66 +152,6 @@
     "serverJs": "",
     "permissions": [],
     "vars": []
-  },
-  {
-    "id": "notify-dispatcher",
-    "name": "Notification Framework",
-    "author": "grimmdev",
-    "description": "Send styled toast notifications. Includes a bell icon in the header with a popup notification history panel.",
-    "version": "1.0.0",
-    "jellyfin": "10.11+",
-    "tags": [
-      "ui",
-      "server",
-      "utility"
-    ],
-    "previewUrl": "https://cdn.jsdelivr.net/gh/Jellyfin-PG/JellyFrame-Resources@main/mods/notification-framework.png",
-    "sourceUrl": "",
-    "cssUrl": null,
-    "jsUrl": "https://cdn.jsdelivr.net/gh/Jellyfin-PG/JellyFrame-Resources@main/mods/notification-framework-client.js",
-    "serverJs": "https://cdn.jsdelivr.net/gh/Jellyfin-PG/JellyFrame-Resources@main/mods/notification-framework-server.js",
-    "permissions": [
-      "jellyfin.read",
-      "jellyfin.admin"
-    ],
-    "requires": [],
-    "vars": [
-      {
-        "key": "POSITION",
-        "name": "Toast Position",
-        "description": "Where toasts appear on screen. Options: top-right, top-left, bottom-right, bottom-left.",
-        "type": "text",
-        "default": "top-right"
-      },
-      {
-        "key": "MAX_TOASTS",
-        "name": "Max Visible Toasts",
-        "description": "Oldest toast is removed when this limit is exceeded.",
-        "type": "number",
-        "default": "5"
-      },
-      {
-        "key": "DEFAULT_TIMEOUT",
-        "name": "Default Toast Timeout (ms)",
-        "description": "How long each toast stays before auto-dismissing. Set to 0 for no auto-dismiss.",
-        "type": "number",
-        "default": "5000"
-      },
-      {
-        "key": "MAX_HISTORY",
-        "name": "Max Notification History",
-        "description": "How many notifications to keep in the bell panel history.",
-        "type": "number",
-        "default": "50"
-      }
-    ],
-    "changelog": [
-      {
-        "version": "1.0.0",
-        "date": "2025-04-27",
-        "notes": "Initial release. POST /send endpoint with all/user/session targeting. Styled toast UI with four types."
-      }
-    ]
   },
   {
     "id": "left-menu-framework",

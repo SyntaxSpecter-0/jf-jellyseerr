@@ -11,7 +11,7 @@ Adds a **Requests** tab to Jellyfin for browsing, requesting, managing, and repo
 - Cancel, approve, decline, remove, and retry controls where permitted.
 - **Play in Jellyfin** for available media.
 - Video, audio, subtitle, and other issue reporting.
-- Optional in-app notification when requested media becomes available.
+- Optional styled notifications for approved, declined, and available requests.
 - Desktop and mobile layouts.
 - Jellyfin 12 Modern layout and older Legacy layout support.
 
@@ -76,13 +76,16 @@ The Jellyseerr/Seerr API key remains server-side.
 
 ## Available notifications
 
-Notifications appear in active Jellyfin sessions when Jellyseerr or Seerr reports that a request is available, approved, or declined.
+The Requests mod works without Notification Framework. Enable **Notification Framework** separately to use styled notifications, the notification bell, and in-session history.
 
-1. Open the mod settings.
-2. Enable **Notify when requests are available**.
-3. Set **Webhook Secret** to a long random value.
-4. Open **Jellyseerr/Seerr → Settings → Notifications → Webhook**.
-5. Configure:
+Notifications appear in the requester's active Jellyfin sessions when Jellyseerr or Seerr reports that a request is available, approved, or declined.
+
+1. Enable **Notification Framework** in JellyFrame.
+2. Open the **Jellyseerr Requests** settings.
+3. Enable **Notify about request updates**.
+4. Set **Webhook Secret** to a long random value.
+5. Open **Jellyseerr/Seerr → Settings → Notifications → Webhook**.
+6. Configure:
 
    | Setting | Value |
    |---|---|
@@ -90,8 +93,8 @@ Notifications appear in active Jellyfin sessions when Jellyseerr or Seerr report
    | Authorization Header | The configured Webhook Secret |
    | Notification Types | Request Available, Request Approved, Request Declined |
 
-6. Keep the default webhook JSON payload.
-7. Enable and test the webhook.
+7. Keep the default webhook JSON payload.
+8. Enable and test the webhook.
 
 The webhook returns `404` when notifications are disabled or incomplete, and `401` when the secret is invalid.
 
@@ -103,7 +106,7 @@ Confirm the Jellyfin log contains:
 
 ```text
 jellyseerr-requests: started
-Mod "jellyseerr-requests" loaded — 15 route(s)
+Mod "jellyseerr-requests" loaded — 16 route(s)
 ```
 
 If the log contains a `Microsoft.Data.Sqlite` assembly error, replace JellyFrame 1.5.5 with 1.5.3 and restart Jellyfin.
@@ -130,8 +133,7 @@ If the log contains an `AmbiguousMatchException` for `LoomInterface.RegisterTran
 | Permission | Use |
 |---|---|
 | `http` | Jellyseerr or Seerr API requests |
-| `jellyfin.write` | Optional session notifications |
-| `jellyfin.admin` | Optional session lookup for notifications |
+| `jellyfin.write` | Send optional request notifications |
 
 ## Development
 

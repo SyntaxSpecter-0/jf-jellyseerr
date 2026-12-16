@@ -1,0 +1,56 @@
+{
+  "id": "notify-dispatcher",
+  "name": "Notification Framework",
+  "author": "grimmdev",
+  "description": "Client-only styled toast notifications with a header bell and in-session history.",
+  "version": "1.0.1",
+  "jellyfin": "10.11+",
+  "tags": [
+    "ui",
+    "utility"
+  ],
+  "sourceUrl": "https://github.com/Jellyfin-PG/JellyFrame-Resources",
+  "previewUrl": "https://cdn.jsdelivr.net/gh/Jellyfin-PG/JellyFrame-Resources@main/mods/notification-framework.png",
+  "cssUrl": null,
+  "jsUrl": "https://raw.githubusercontent.com/SyntaxSpecter-0/jf-jellyseerr/main/Notification-framework-client.js",
+  "serverJs": "",
+  "permissions": [],
+  "requires": [],
+  "vars": [
+    {
+      "key": "POSITION",
+      "name": "Toast Position",
+      "description": "Where toasts appear: top-right, top-left, bottom-right, or bottom-left.",
+      "type": "text",
+      "default": "top-right"
+    },
+    {
+      "key": "MAX_TOASTS",
+      "name": "Max Visible Toasts",
+      "description": "Oldest toast is removed when this limit is exceeded.",
+      "type": "number",
+      "default": "5"
+    },
+    {
+      "key": "DEFAULT_TIMEOUT",
+      "name": "Default Toast Timeout (ms)",
+      "description": "How long each toast stays before auto-dismissing. Set to 0 for no auto-dismiss.",
+      "type": "number",
+      "default": "5000"
+    },
+    {
+      "key": "MAX_HISTORY",
+      "name": "Max Notification History",
+      "description": "How many notifications to keep in the bell panel for the current browser session.",
+      "type": "number",
+      "default": "50"
+    }
+  ],
+  "changelog": [
+    {
+      "version": "1.0.1",
+      "date": "2026-12-17",
+      "notes": "Client-only package for server mods using jf.jellyfin.notify; removes unauthenticated dispatcher routes."
+    }
+  ]
+}

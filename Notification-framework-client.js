@@ -82,16 +82,6 @@
             }
     }
 
-    function getMyUserId() {
-        try { return ApiClient.getCurrentUserId ? ApiClient.getCurrentUserId() : null; }
-        catch (e) { return null; }
-    }
-
-    function getAuthToken() {
-        try { return ApiClient._accessToken || ''; }
-        catch (e) { return ''; }
-    }
-
     var toastContainer = null;
     var activeToasts   = [];
 
@@ -539,50 +529,16 @@
         Events.on(ApiClient, 'message', onWsMessage);
     }
 
-    var BASE_URL = '/JellyFrame/mods/notify-dispatcher/api';
-
     window.NotifyDispatcher = {
         showLocal: function(title, body, type, timeoutMs) {
             addToHistory(title, body, type || 'info');
             showToast(title, body, type || 'info', timeoutMs);
         },
 
-        send: function(title, body, type, target) {
-            var xhr = new XMLHttpRequest();
-            xhr.open('POST', BASE_URL + '/send', true);
-            xhr.setRequestHeader('Content-Type', 'application/json');
-            xhr.setRequestHeader('X-Emby-Authorization',
-                                 'MediaBrowser Client="JellyFrame", Device="Browser", DeviceId="jf-mod", Version="1.0", Token="' + getAuthToken() + '"');
-            xhr.onload = function() {
-                if (xhr.status !== 200) { console.warn('[NotifyDispatcher] send failed:', xhr.responseText); }
-            };
-            xhr.send(JSON.stringify({ title: title, body: body, type: type || 'info', target: target || 'all' }));
-        },
-
-        sendToMe: function(title, body, type) {
-            var userId = getMyUserId();
-            if (!userId) { window.NotifyDispatcher.showLocal(title, body, type); return; }
-            window.NotifyDispatcher.send(title, body, type, 'user:' + userId);
-        },
-
-        getSessions: function(cb) {
-            var xhr = new XMLHttpRequest();
-            xhr.open('GET', BASE_URL + '/sessions', true);
-            xhr.setRequestHeader('X-Emby-Authorization',
-                                 'MediaBrowser Client="JellyFrame", Device="Browser", DeviceId="jf-mod", Version="1.0", Token="' + getAuthToken() + '"');
-            xhr.onload = function() {
-                if (cb) {
-                    try { cb(JSON.parse(xhr.responseText)); }
-                    catch (err) { cb(null); }
-                }
-            };
-            xhr.send();
-        },
-
         getHistory:   function() { return notifHistory.slice(); },
- clearHistory: clearHistory,
- openPanel:    openPanel,
- closePanel:   closePanel
+        clearHistory: clearHistory,
+        openPanel:    openPanel,
+        closePanel:   closePanel
     };
 
     waitForReady(function() {

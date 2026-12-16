@@ -237,37 +237,33 @@ function needSeerrUser(res, ctx) {
     return false;
 }
 
-// ---- Optional: "now available" notifications ----
-// Jellyseerr's webhook agent POSTs here when media becomes available; we find
-// who requested it and show them Jellyfin's own in-app message on each of their
-// open sessions. Off unless NOTIFY_ENABLED and WEBHOOK_SECRET are both set.
-// Only reaches users with an open Jellyfin session (JellyFrame requires jellyfin.admin to list sessions and jellyfin.write to message them).
+// ---- Optional request notifications ----
+// Jellyseerr's webhook agent POSTs here; JellyFrame sends the notification over
+// the requester's active WebSocket sessions and notify-dispatcher renders it.
 
 function notifyEnabled() {
     var v = String(jf.vars['NOTIFY_ENABLED'] || '').toLowerCase();
     return (v === 'true' || v === '1') && !!jf.vars['WEBHOOK_SECRET'];
 }
 
-// Returns how many sessions were messaged
-function sendToast(jellyfinUserId, title, text) {
-    var sent = 0;
+function sendNotification(jellyfinUserId, title, text, type) {
     try {
-        var sessions = jf.jellyfin.getSessionsForUser(jellyfinUserId) || [];
-        for (var i = 0; i < sessions.length; i++) {
-            jf.jellyfin.sendMessageToSession(sessions[i].id, title, text, 8000);
-            sent++;
-        }
+        return jf.jellyfin.notify(jellyfinUserId, {
+            title: title,
+            body: text,
+            type: type
+        });
     } catch (e) {
-        jf.log.warn('jellyseerr-requests: could not message sessions for ' + jellyfinUserId + ': ' + e);
+        jf.log.warn('jellyseerr-requests: could not notify ' + jellyfinUserId + ': ' + e);
+        return 0;
     }
-    return sent;
 }
 
-// Jellyseerr notification_type -> pop-up shown to the requester
+// Jellyseerr notification_type -> styled notification shown to the requester
 var NOTIFY_TYPES = {
-    MEDIA_AVAILABLE: { header: 'Request available', text: 'is now available to watch.' },
-    MEDIA_APPROVED: { header: 'Request approved', text: 'was approved and will be added soon.' },
-    MEDIA_DECLINED: { header: 'Request declined', text: 'was declined.' }
+    MEDIA_AVAILABLE: { header: 'Request available', text: 'is now available to watch.', type: 'success' },
+    MEDIA_APPROVED: { header: 'Request approved', text: 'was approved and will be added soon.', type: 'info' },
+    MEDIA_DECLINED: { header: 'Request declined', text: 'was declined.', type: 'error' }
 };
 
 jf.routes.post('/webhook/jellyseerr', function (req, res) {
@@ -291,7 +287,7 @@ jf.routes.post('/webhook/jellyseerr', function (req, res) {
     if (!jfUserId) return res.json({ ok: true, ignored: true, reason: 'requester has no Jellyfin user' });
 
     var title = String(body.subject || 'Your request');
-    var sent = sendToast(jfUserId, rule.header, title + ' ' + rule.text);
+    var sent = sendNotification(jfUserId, rule.header, title + ' ' + rule.text, rule.type);
     return res.json({ ok: true, notified: sent });
 });
 
