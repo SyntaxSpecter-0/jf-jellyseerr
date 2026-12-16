@@ -247,16 +247,31 @@ function notifyEnabled() {
 }
 
 function sendNotification(jellyfinUserId, title, text, type) {
+    var sent = 0;
     try {
-        return jf.jellyfin.notify(jellyfinUserId, {
+        sent = jf.jellyfin.notify(jellyfinUserId, {
             title: title,
             body: text,
             type: type
         });
     } catch (e) {
         jf.log.warn('jellyseerr-requests: could not notify ' + jellyfinUserId + ': ' + e);
-        return 0;
     }
+
+    // JellyFrame 1.5.5 cannot see Jellyfin 10.11 WebSocket controllers.
+    // Its native session message still reaches those same browser sessions.
+    if (!sent) {
+        try {
+            var sessions = jf.jellyfin.getSessionsForUser(jellyfinUserId) || [];
+            for (var i = 0; i < sessions.length; i++) {
+                jf.jellyfin.sendMessageToSession(sessions[i].id, title, text, 5000);
+                sent++;
+            }
+        } catch (e) {
+            jf.log.warn('jellyseerr-requests: native notification fallback failed for ' + jellyfinUserId + ': ' + e);
+        }
+    }
+    return sent;
 }
 
 // Jellyseerr notification_type -> styled notification shown to the requester

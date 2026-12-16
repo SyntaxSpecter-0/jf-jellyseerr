@@ -18,7 +18,10 @@ function load(world = {}) {
         vars: { JELLYSEERR_URL: 'http://seerr', JELLYSEERR_API_KEY: 'k', JELLYFIN_URL: 'http://jf' },
         responses: {},
         calls: [],
-        toasts: []
+        toasts: [],
+        messages: [],
+        notifyResult: 1,
+        sessions: []
     }, world);
     const routes = { get: {}, post: {} };
     const cache = new Map();
@@ -32,8 +35,11 @@ function load(world = {}) {
         jellyfin: {
             notify: (userId, payload) => {
                 w.toasts.push({ userId, title: payload.title, body: payload.body, type: payload.type });
-                return 1;
-            }
+                return w.notifyResult;
+            },
+            getSessionsForUser: userId => w.sessions.filter(s => s.userId === userId),
+            sendMessageToSession: (sessionId, title, text, timeoutMs) =>
+                w.messages.push({ sessionId, title, text, timeoutMs })
         },
         http: {
             get(url, opts) {
@@ -232,6 +238,26 @@ test('webhook: off by default, secret required, sends styled request notificatio
     const before = s.w.toasts.length;
     assert.strictEqual(hook('sekret', Object.assign({}, evt, { notification_type: 'MEDIA_FAILED' })).body.ignored, true);
     assert.strictEqual(s.w.toasts.length, before);
+});
+
+test('webhook: falls back to Jellyfin session messages when JellyFrame reports no sockets', () => {
+    const vars = { JELLYSEERR_URL: 'http://seerr', JELLYSEERR_API_KEY: 'k', JELLYFIN_URL: 'http://jf', NOTIFY_ENABLED: 'true', WEBHOOK_SECRET: 'sekret' };
+    const s = load({ vars, notifyResult: 0, sessions: [{ id: 'session-1', userId: JF_ID }] });
+    const result = call(s, 'post', '/webhook/jellyseerr', {
+        headers: { Authorization: 'sekret' },
+        body: {
+            notification_type: 'MEDIA_APPROVED',
+            subject: 'Show (2011)',
+            request: { request_id: '7', requestedBy_username: 'bob' }
+        }
+    });
+    assert.strictEqual(result.body.notified, 1);
+    assert.deepStrictEqual(s.w.messages[0], {
+        sessionId: 'session-1',
+        title: 'Request approved',
+        text: 'Show (2011) was approved and will be added soon.',
+        timeoutMs: 5000
+    });
 });
 
 test('person: filmography route validates the id and proxies combined credits', () => {
