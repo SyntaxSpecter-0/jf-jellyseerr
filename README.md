@@ -84,8 +84,9 @@ Notifications appear in the requester's active Jellyfin sessions when Jellyseerr
 2. Open the **Jellyseerr Requests** settings.
 3. Enable **Notify about request updates**.
 4. Set **Webhook Secret** to a long random value.
-5. Open **Jellyseerr/Seerr → Settings → Notifications → Webhook**.
-6. Configure:
+5. If JellyFrame prompts for permissions after the update, approve `jellyfin.admin`; notification delivery needs it to find the requester's active sessions.
+6. Open **Jellyseerr/Seerr → Settings → Notifications → Webhook**.
+7. Configure:
 
    | Setting | Value |
    |---|---|
@@ -93,8 +94,8 @@ Notifications appear in the requester's active Jellyfin sessions when Jellyseerr
    | Authorization Header | The configured Webhook Secret |
    | Notification Types | Request Pending Approval, Request Automatically Approved, Request Approved, Request Available, Request Declined |
 
-7. Keep the default webhook JSON payload.
-8. Enable and test the webhook.
+8. Keep the default webhook JSON payload.
+9. Enable and test the webhook.
 
 The webhook returns `404` when notifications are disabled or incomplete, and `401` when the secret is invalid.
 
