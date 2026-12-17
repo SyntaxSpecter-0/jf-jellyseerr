@@ -515,6 +515,10 @@
             var args = msg.Data.Arguments || {};
             var title = args.Header || 'Notification';
             var body = args.Text || '';
+            // Jellyseerr Requests sends these through Jellyfin only when the
+            // framework sender is unavailable. Leave the fallback native so
+            // the same message is not rendered a second time as a styled toast.
+            if (/^Request (submitted|approved|declined|available)$/i.test(title)) { return; }
             var type = /available|automatically approved/i.test(title) ? 'success' :
                 /declined/i.test(title) ? 'error' : 'info';
             addToHistory(title, body, type);
@@ -525,6 +529,7 @@
             var native = msg.Data || {};
             var nativeTitle = native.Header || 'Notification';
             var nativeBody = native.Text || '';
+            if (/^Request (submitted|approved|declined|available)$/i.test(nativeTitle)) { return; }
             addToHistory(nativeTitle, nativeBody, 'info');
             showToast(nativeTitle, nativeBody, 'info', native.TimeoutMs || DEFAULT_TIMEOUT);
             return;
@@ -538,6 +543,9 @@
         // JellyFrame serializes its notification DTO with PascalCase properties
         // (Title, Body, Type, Data); accept camelCase too for other senders.
         var data    = d.data || d.Data || {};
+        var notificationId = data.notificationId || data.NotificationId;
+        if (notificationId && shownNotificationIds[notificationId]) { return; }
+        if (notificationId) { shownNotificationIds[notificationId] = true; }
         var title   = d.title || d.Title || '';
         var body    = d.body  || d.Body  || '';
         var type    = d.type  || d.Type  || 'info';

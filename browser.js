@@ -384,19 +384,43 @@
         });
     }
 
-    // The server queues webhook notifications that had no active Jellyfin
-    // session. Replay them once the optional Notification Framework is ready;
-    // if it is disabled, leave them queued for a later login.
+    // Advertise the optional renderer, then replay queued notifications using
+    // it when available or Jellyfin's native message feature otherwise.
+    var offlineNotificationReplayBusy = false;
     function replayOfflineNotifications(remainingAttempts) {
+        if (offlineNotificationReplayBusy) return;
+        offlineNotificationReplayBusy = true;
+        var retryScheduled = false;
+        function retryAfter(delay, attempts) {
+            retryScheduled = true;
+            offlineNotificationReplayBusy = false;
+            setTimeout(function () { replayOfflineNotifications(attempts); }, delay);
+        }
+        function replayNative() {
+            return api('notifications/pending?renderer=native');
+        }
+
         var dispatcher = window.NotifyDispatcher;
         if (!dispatcher || typeof dispatcher.showLocal !== 'function') {
+            api('notifications/capability', {
+                method: 'POST', body: { frameworkEnabled: false }
+            }).catch(function () { /* Native fallback does not require capability reporting. */ });
             if (remainingAttempts > 0) {
-                setTimeout(function () { replayOfflineNotifications(remainingAttempts - 1); }, 2000);
+                retryAfter(500, remainingAttempts - 1);
+                return;
             }
+            replayNative().then(function () {
+                offlineNotificationReplayBusy = false;
+            }).catch(function () { retryAfter(5000, 10); });
             return;
         }
 
-        api('notifications/pending').then(function (result) {
+        var offlineFrameworkToastShown = false;
+        api('notifications/capability', {
+            method: 'POST', body: { frameworkEnabled: true }
+        }).catch(function () { /* Replay can still work if capability reporting fails. */ })
+        .then(function () { return api('notifications/pending?renderer=framework'); })
+        .then(function (result) {
             var notifications = result.notifications || [];
             var shownIds = [];
             for (var i = 0; i < notifications.length; i++) {
@@ -404,6 +428,7 @@
                 if (!item || !item.id) continue;
                 try {
                     dispatcher.showLocal(item.title, item.body, item.type, 7000, item.id);
+                    offlineFrameworkToastShown = true;
                     shownIds.push(item.id);
                 } catch (e) { /* Keep failed items queued for the next login. */ }
             }
@@ -411,13 +436,18 @@
                 return api('notifications/ack', { method: 'POST', body: { ids: shownIds } });
             }
         }).catch(function () {
-            if (remainingAttempts > 0) {
-                setTimeout(function () { replayOfflineNotifications(remainingAttempts - 1); }, 5000);
+            if (offlineFrameworkToastShown || remainingAttempts > 0) {
+                retryAfter(5000, Math.max(0, remainingAttempts - 1));
+            } else {
+                return replayNative().catch(function () { retryAfter(5000, 10); });
             }
+        }).then(function () {
+            if (!retryScheduled) offlineNotificationReplayBusy = false;
         });
     }
 
-    setTimeout(function () { replayOfflineNotifications(15); }, 1000);
+    setTimeout(function () { replayOfflineNotifications(6); }, 1000);
+    setInterval(function () { replayOfflineNotifications(0); }, 60000);
 
     function posterUrl(path, size) {
         return path ? 'https://image.tmdb.org/t/p/' + (size || 'w300') + path : '';

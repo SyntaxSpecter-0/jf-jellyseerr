@@ -258,35 +258,61 @@ function notifyEnabled() {
     return (v === 'true' || v === '1') && !!jf.vars['WEBHOOK_SECRET'];
 }
 
-function sendNotification(jellyfinUserId, title, text, type) {
-    var sent = 0;
-    try {
-        sent = jf.jellyfin.notify(jellyfinUserId, {
-            title: title,
-            body: text,
-            type: type,
-            data: { timeoutMs: 5000 }
-        });
-    } catch (e) {
-        jf.log.warn('jellyseerr-requests: JellyFrame notification failed for ' + jellyfinUserId + ': ' + e);
+function getNotificationSessions(jellyfinUserId) {
+    try { return jf.jellyfin.getSessionsForUser(jellyfinUserId) || []; }
+    catch (e) {
+        jf.log.warn('jellyseerr-requests: could not list sessions for ' + jellyfinUserId + ': ' + e);
+        return [];
     }
+}
 
-    // Keep a native Jellyfin toast fallback for older JellyFrame versions that
-    // do not expose notify(), or when its WebSocket sender found no open socket.
-    if (!sent) {
+function sendNativeNotification(sessions, title, text) {
+    var sent = 0;
+    for (var i = 0; i < sessions.length; i++) {
+        var sessionId = sessions[i].id || sessions[i].Id;
+        if (!sessionId) continue;
         try {
-            var sessions = jf.jellyfin.getSessionsForUser(jellyfinUserId) || [];
-            for (var i = 0; i < sessions.length; i++) {
-                var sessionId = sessions[i].id || sessions[i].Id;
-                if (!sessionId) continue;
-                jf.jellyfin.sendMessageToSession(sessionId, title, text, 5000);
-                sent++;
-            }
+            jf.jellyfin.sendMessageToSession(sessionId, title, text, 5000);
+            sent++;
         } catch (e) {
-            jf.log.warn('jellyseerr-requests: native notification fallback failed for ' + jellyfinUserId + ': ' + e);
+            jf.log.warn('jellyseerr-requests: native notification failed for session ' + sessionId + ': ' + e);
         }
     }
     return sent;
+}
+
+function sendNotification(jellyfinUserId, title, text, type, id) {
+    var sessions = getNotificationSessions(jellyfinUserId);
+    if (!sessions.length) return 0;
+
+    // Client mods are injected into pages, so the server learns whether this
+    // user has Notification Framework from its authenticated browser heartbeat.
+    // Use exactly one channel, and use Jellyfin's native message only when the
+    // framework is absent or its sender cannot deliver.
+    var frameworkEnabled = jf.cache.get('notificationFramework:' + jellyfinUserId) === true;
+    if (frameworkEnabled) {
+        try {
+            var sent = jf.jellyfin.notify(jellyfinUserId, {
+                title: title,
+                body: text,
+                type: type,
+                data: { timeoutMs: 5000, notificationId: id }
+            });
+            // A zero count is ambiguous on some JellyFrame builds. Queue for
+            // client replay instead of falling through to native: doing both
+            // can display the same event twice.
+            if (sent === false || sent === 0) return 0;
+            if (typeof sent === 'number') return sent;
+            // Some builds do not return a count even when the push succeeds.
+            if (sent === null || sent === undefined || sent === true) return sessions.length;
+            return 0;
+        } catch (e) {
+            jf.log.warn('jellyseerr-requests: JellyFrame notification failed for ' + jellyfinUserId + ': ' + e);
+            return sendNativeNotification(sessions, title, text);
+        }
+    }
+
+    return sendNativeNotification(sessions, title, text);
 }
 
 // Notifications that cannot reach an active Jellyfin session are saved for
@@ -410,11 +436,12 @@ jf.routes.post('/webhook/jellyseerr', function (req, res) {
 
     var title = String(body.subject || 'the title you requested');
     var message = rule.text.replace('{title}', title);
-    var sent = sendNotification(jfUserId, rule.header, message, rule.type);
+    var id = notificationId(requestId, body.notification_type);
+    var sent = sendNotification(jfUserId, rule.header, message, rule.type, id);
     var queued = false;
     if (!sent) {
         queued = queueOfflineNotification(jfUserId, {
-            id: notificationId(requestId, body.notification_type),
+            id: id,
             title: rule.header,
             body: message,
             type: rule.type,
@@ -430,12 +457,41 @@ jf.routes.get('/notifications/pending', jellyfinGuarded(function (req, res, ctx)
     }
     try {
         var queue = readNotificationQueue(ctx.user.id);
-        writeNotificationQueue(ctx.user.id, queue);
-        return res.json({ notifications: queue });
+        var renderer = req.query && req.query.renderer;
+        if (renderer === 'framework') {
+            writeNotificationQueue(ctx.user.id, queue);
+            return res.json({ notifications: queue });
+        }
+
+        // When Notification Framework is not installed/enabled in this client,
+        // replay queued items through Jellyfin's native message feature.
+        var sessions = getNotificationSessions(ctx.user.id);
+        if (!sessions.length) {
+            return res.status(503).json({ error: 'No active Jellyfin session is ready for notification delivery' });
+        }
+        var delivered = {};
+        var sent = 0;
+        for (var i = 0; i < queue.length; i++) {
+            var item = queue[i];
+            var itemSent = sendNativeNotification(sessions, item.title, item.body);
+            if (itemSent > 0) {
+                delivered[item.id] = true;
+                sent += itemSent;
+            }
+        }
+        var remaining = queue.filter(function (item) { return !delivered[item.id]; });
+        writeNotificationQueue(ctx.user.id, remaining);
+        return res.json({ notifications: [], delivered: sent, pending: remaining.length });
     } catch (e) {
         jf.log.warn('jellyseerr-requests: failed to read offline notifications: ' + e);
         return res.status(500).json({ error: 'Could not read pending notifications' });
     }
+}));
+
+jf.routes.post('/notifications/capability', jellyfinGuarded(function (req, res, ctx) {
+    jf.cache.set('notificationFramework:' + ctx.user.id,
+        !!(req.body && req.body.frameworkEnabled === true), 90000);
+    return res.json({ ok: true });
 }));
 
 jf.routes.post('/notifications/ack', jellyfinGuarded(function (req, res, ctx) {
