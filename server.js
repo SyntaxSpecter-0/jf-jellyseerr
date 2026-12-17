@@ -246,18 +246,33 @@ function notifyEnabled() {
     return (v === 'true' || v === '1') && !!jf.vars['WEBHOOK_SECRET'];
 }
 
-function sendNotification(jellyfinUserId, title, text) {
+function sendNotification(jellyfinUserId, title, text, type) {
     var sent = 0;
     try {
-        var sessions = jf.jellyfin.getSessionsForUser(jellyfinUserId) || [];
-        for (var i = 0; i < sessions.length; i++) {
-            var sessionId = sessions[i].id || sessions[i].Id;
-            if (!sessionId) continue;
-            jf.jellyfin.sendMessageToSession(sessionId, title, text, 5000);
-            sent++;
-        }
+        sent = jf.jellyfin.notify(jellyfinUserId, {
+            title: title,
+            body: text,
+            type: type,
+            data: { timeoutMs: 5000 }
+        });
     } catch (e) {
-        jf.log.warn('jellyseerr-requests: native notification failed for ' + jellyfinUserId + ': ' + e);
+        jf.log.warn('jellyseerr-requests: JellyFrame notification failed for ' + jellyfinUserId + ': ' + e);
+    }
+
+    // Keep a native Jellyfin toast fallback for older JellyFrame versions that
+    // do not expose notify(), or when its WebSocket sender found no open socket.
+    if (!sent) {
+        try {
+            var sessions = jf.jellyfin.getSessionsForUser(jellyfinUserId) || [];
+            for (var i = 0; i < sessions.length; i++) {
+                var sessionId = sessions[i].id || sessions[i].Id;
+                if (!sessionId) continue;
+                jf.jellyfin.sendMessageToSession(sessionId, title, text, 5000);
+                sent++;
+            }
+        } catch (e) {
+            jf.log.warn('jellyseerr-requests: native notification fallback failed for ' + jellyfinUserId + ': ' + e);
+        }
     }
     return sent;
 }
@@ -322,7 +337,7 @@ jf.routes.post('/webhook/jellyseerr', function (req, res) {
     if (!jfUserId) return res.json({ ok: true, ignored: true, reason: 'requester has no Jellyfin user' });
 
     var title = String(body.subject || 'Your request');
-    var sent = sendNotification(jfUserId, rule.header, title + ' ' + rule.text);
+    var sent = sendNotification(jfUserId, rule.header, title + ' ' + rule.text, rule.type);
     return res.json({ ok: true, notified: sent });
 });
 
