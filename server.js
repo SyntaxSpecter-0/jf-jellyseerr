@@ -246,30 +246,16 @@ function notifyEnabled() {
     return (v === 'true' || v === '1') && !!jf.vars['WEBHOOK_SECRET'];
 }
 
-function sendNotification(jellyfinUserId, title, text, type) {
+function sendNotification(jellyfinUserId, title, text) {
     var sent = 0;
     try {
-        sent = jf.jellyfin.notify(jellyfinUserId, {
-            title: title,
-            body: text,
-            type: type
-        });
-    } catch (e) {
-        jf.log.warn('jellyseerr-requests: could not notify ' + jellyfinUserId + ': ' + e);
-    }
-
-    // JellyFrame 1.5.5 cannot see Jellyfin 10.11 WebSocket controllers.
-    // Its native session message still reaches those same browser sessions.
-    if (!sent) {
-        try {
-            var sessions = jf.jellyfin.getSessionsForUser(jellyfinUserId) || [];
-            for (var i = 0; i < sessions.length; i++) {
-                jf.jellyfin.sendMessageToSession(sessions[i].id, title, text, 5000);
-                sent++;
-            }
-        } catch (e) {
-            jf.log.warn('jellyseerr-requests: native notification fallback failed for ' + jellyfinUserId + ': ' + e);
+        var sessions = jf.jellyfin.getSessionsForUser(jellyfinUserId) || [];
+        for (var i = 0; i < sessions.length; i++) {
+            jf.jellyfin.sendMessageToSession(sessions[i].id, title, text, 5000);
+            sent++;
         }
+    } catch (e) {
+        jf.log.warn('jellyseerr-requests: native notification failed for ' + jellyfinUserId + ': ' + e);
     }
     return sent;
 }
@@ -334,7 +320,7 @@ jf.routes.post('/webhook/jellyseerr', function (req, res) {
     if (!jfUserId) return res.json({ ok: true, ignored: true, reason: 'requester has no Jellyfin user' });
 
     var title = String(body.subject || 'Your request');
-    var sent = sendNotification(jfUserId, rule.header, title + ' ' + rule.text, rule.type);
+    var sent = sendNotification(jfUserId, rule.header, title + ' ' + rule.text);
     return res.json({ ok: true, notified: sent });
 });
 

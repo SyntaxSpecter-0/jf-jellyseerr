@@ -510,6 +510,14 @@
     //   msg -- { MessageType: string, Data: any }
     // -------------------------------------------------------------------------
     function onWsMessage(e, msg) {
+        if (msg && msg.MessageType === 'Notification') {
+            var native = msg.Data || {};
+            var nativeTitle = native.Header || 'Notification';
+            var nativeBody = native.Text || '';
+            addToHistory(nativeTitle, nativeBody, 'info');
+            showToast(nativeTitle, nativeBody, 'info', native.TimeoutMs || DEFAULT_TIMEOUT);
+            return;
+        }
         if (!msg || msg.MessageType !== 'JellyFrameNotification') { return; }
         var d = msg.Data;
         if (!d) { return; }
