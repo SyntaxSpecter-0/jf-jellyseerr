@@ -531,13 +531,18 @@
         if (!msg || msg.MessageType !== 'JellyFrameNotification') { return; }
         var d = msg.Data;
         if (!d) { return; }
-        if (d.modId && d.modId !== 'notify-dispatcher') { return; }
+        var modId = d.modId || d.ModId;
+        if (modId && modId !== 'notify-dispatcher') { return; }
 
-        var data    = d.data || {};
-        var title   = d.title || '';
-        var body    = d.body  || '';
-        var type    = d.type  || 'info';
-        var timeout = typeof data.timeoutMs === 'number' ? data.timeoutMs : DEFAULT_TIMEOUT;
+        // JellyFrame serializes its notification DTO with PascalCase properties
+        // (Title, Body, Type, Data); accept camelCase too for other senders.
+        var data    = d.data || d.Data || {};
+        var title   = d.title || d.Title || '';
+        var body    = d.body  || d.Body  || '';
+        var type    = d.type  || d.Type  || 'info';
+        var timeoutValue = data.timeoutMs !== undefined ? data.timeoutMs : data.TimeoutMs;
+        var timeout = timeoutValue !== undefined && timeoutValue !== null ?
+            (parseInt(timeoutValue, 10) || DEFAULT_TIMEOUT) : DEFAULT_TIMEOUT;
 
         addToHistory(title, body, type);
         showToast(title, body, type, timeout);

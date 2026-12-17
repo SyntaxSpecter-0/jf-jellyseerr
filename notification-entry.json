@@ -3,7 +3,7 @@
   "name": "Notification Framework",
   "author": "grimmdev",
   "description": "Client-only styled toast notifications with a header bell and in-session history.",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "jellyfin": "10.11+",
   "tags": [
     "ui",
@@ -47,6 +47,11 @@
     }
   ],
   "changelog": [
+    {
+      "version": "1.0.4",
+      "date": "2026-12-17",
+      "notes": "Read JellyFrame notification payloads in PascalCase or camelCase."
+    },
     {
       "version": "1.0.1",
       "date": "2026-12-17",
