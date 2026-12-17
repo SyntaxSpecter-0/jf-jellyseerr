@@ -4,7 +4,7 @@
     "name": "Jellyseerr Requests",
     "author": "claymaver",
     "description": "Jellyseerr / Seerr inside Jellyfin: a Home-screen tab with Discover, Movies/TV genre browsing, Upcoming, rich detail view (cast, trailer, play), per-user requests, approve/decline for managers, issue reporting, and optional request notifications.",
-    "version": "4.7.9",
+    "version": "4.8.0",
     "jellyfin": "10.10+",
     "tags": [
       "requests",
@@ -16,7 +16,8 @@
     "permissions": [
       "http",
       "jellyfin.write",
-      "jellyfin.admin"
+      "jellyfin.admin",
+      "store"
     ],
     "requires": [],
     "vars": [
@@ -44,7 +45,7 @@
       {
         "key": "NOTIFY_ENABLED",
         "name": "Notify about request updates (optional)",
-        "description": "Shows a styled notification to the requester when Jellyseerr reports that a request was approved, declined, or became available. Needs the Jellyseerr webhook set up (see README).",
+        "description": "Shows request update notifications and queues them for up to 30 days if the requester is offline. Needs the Jellyseerr webhook set up (see README).",
         "type": "boolean",
         "default": "false"
       },
@@ -62,7 +63,7 @@
     "name": "Notification Framework",
     "author": "grimmdev",
     "description": "Client-only styled toast notifications with a header bell and in-session history.",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "jellyfin": "10.11+",
     "tags": [
       "ui",
@@ -106,6 +107,11 @@
       }
     ],
     "changelog": [
+      {
+        "version": "1.0.5",
+        "date": "2026-12-17",
+        "notes": "Deduplicate replayed offline notifications within the current session."
+      },
       {
         "version": "1.0.4",
         "date": "2026-12-17",

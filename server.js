@@ -228,6 +228,18 @@ function guarded(handler) {
     };
 }
 
+// Authenticated routes that only need the Jellyfin identity and must remain
+// available even if Jellyseerr itself is temporarily offline.
+function jellyfinGuarded(handler) {
+    return function (req, res) {
+        var token = extractToken(req);
+        if (!token) return res.status(401).json({ error: 'Sign in to Jellyfin to use Requests' });
+        var user = verifyToken(token);
+        if (!user) return res.status(401).json({ error: 'Sign in to Jellyfin to use Requests' });
+        return handler(req, res, { user: user });
+    };
+}
+
 function needSeerrUser(res, ctx) {
     if (ctx.seerrUser) return true;
     res.status(403).json({
@@ -275,6 +287,66 @@ function sendNotification(jellyfinUserId, title, text, type) {
         }
     }
     return sent;
+}
+
+// Notifications that cannot reach an active Jellyfin session are saved for
+// the next login. JellyFrame's persistent store is mod-scoped, so include the
+// Jellyfin user id in each key and never expose the store directly to clients.
+var NOTIFICATION_QUEUE_LIMIT = 50;
+var NOTIFICATION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+function notificationQueueKey(userId) {
+    return 'offlineNotifications:' + String(userId);
+}
+
+function persistentStoreAvailable() {
+    try {
+        return !!(jf.store && jf.perms && jf.perms.has('store'));
+    } catch (e) { return false; }
+}
+
+function readNotificationQueue(userId) {
+    var raw = jf.store.get(notificationQueueKey(userId));
+    if (!raw) return [];
+    var queue;
+    try { queue = JSON.parse(raw); } catch (e) { return []; }
+    if (!Array.isArray(queue)) return [];
+
+    var cutoff = Date.now() - NOTIFICATION_MAX_AGE_MS;
+    return queue.filter(function (item) {
+        var created = item && Date.parse(item.createdAt);
+        return item && item.id && created && created >= cutoff;
+    }).slice(-NOTIFICATION_QUEUE_LIMIT);
+}
+
+function writeNotificationQueue(userId, queue) {
+    jf.store.set(notificationQueueKey(userId), JSON.stringify(queue));
+}
+
+function queueOfflineNotification(userId, notification) {
+    if (!persistentStoreAvailable()) {
+        jf.log.warn('jellyseerr-requests: cannot queue offline notification; approve the store permission after updating the mod');
+        return false;
+    }
+    try {
+        var queue = readNotificationQueue(userId);
+        for (var i = 0; i < queue.length; i++) {
+            if (queue[i].id === notification.id) return true;
+        }
+        queue.push(notification);
+        if (queue.length > NOTIFICATION_QUEUE_LIMIT) {
+            queue = queue.slice(-NOTIFICATION_QUEUE_LIMIT);
+        }
+        writeNotificationQueue(userId, queue);
+        return true;
+    } catch (e) {
+        jf.log.warn('jellyseerr-requests: failed to save offline notification: ' + e);
+        return false;
+    }
+}
+
+function notificationId(requestId, notificationType) {
+    return 'request-' + String(requestId) + '-' + String(notificationType).toLowerCase();
 }
 
 // Jellyseerr notification_type -> styled notification shown to the requester
@@ -339,8 +411,55 @@ jf.routes.post('/webhook/jellyseerr', function (req, res) {
     var title = String(body.subject || 'the title you requested');
     var message = rule.text.replace('{title}', title);
     var sent = sendNotification(jfUserId, rule.header, message, rule.type);
-    return res.json({ ok: true, notified: sent });
+    var queued = false;
+    if (!sent) {
+        queued = queueOfflineNotification(jfUserId, {
+            id: notificationId(requestId, body.notification_type),
+            title: rule.header,
+            body: message,
+            type: rule.type,
+            createdAt: new Date().toISOString()
+        });
+    }
+    return res.json({ ok: true, notified: sent, queued: queued });
 });
+
+jf.routes.get('/notifications/pending', jellyfinGuarded(function (req, res, ctx) {
+    if (!persistentStoreAvailable()) {
+        return res.status(503).json({ error: 'Persistent notification storage is not enabled' });
+    }
+    try {
+        var queue = readNotificationQueue(ctx.user.id);
+        writeNotificationQueue(ctx.user.id, queue);
+        return res.json({ notifications: queue });
+    } catch (e) {
+        jf.log.warn('jellyseerr-requests: failed to read offline notifications: ' + e);
+        return res.status(500).json({ error: 'Could not read pending notifications' });
+    }
+}));
+
+jf.routes.post('/notifications/ack', jellyfinGuarded(function (req, res, ctx) {
+    if (!persistentStoreAvailable()) {
+        return res.status(503).json({ error: 'Persistent notification storage is not enabled' });
+    }
+    var ids = req.body && req.body.ids;
+    if (!ids || typeof ids.length !== 'number' || ids.length > NOTIFICATION_QUEUE_LIMIT) {
+        return res.status(400).json({ error: 'ids must be an array of notification ids' });
+    }
+    var ack = {};
+    for (var i = 0; i < ids.length; i++) {
+        if (typeof ids[i] === 'string' && ids[i].length <= 128) ack[ids[i]] = true;
+    }
+    try {
+        var queue = readNotificationQueue(ctx.user.id);
+        var remaining = queue.filter(function (item) { return !ack[item.id]; });
+        writeNotificationQueue(ctx.user.id, remaining);
+        return res.json({ ok: true, acknowledged: queue.length - remaining.length });
+    } catch (e) {
+        jf.log.warn('jellyseerr-requests: failed to acknowledge offline notifications: ' + e);
+        return res.status(500).json({ error: 'Could not acknowledge notifications' });
+    }
+}));
 
 // ---- Routes ----
 

@@ -384,6 +384,41 @@
         });
     }
 
+    // The server queues webhook notifications that had no active Jellyfin
+    // session. Replay them once the optional Notification Framework is ready;
+    // if it is disabled, leave them queued for a later login.
+    function replayOfflineNotifications(remainingAttempts) {
+        var dispatcher = window.NotifyDispatcher;
+        if (!dispatcher || typeof dispatcher.showLocal !== 'function') {
+            if (remainingAttempts > 0) {
+                setTimeout(function () { replayOfflineNotifications(remainingAttempts - 1); }, 2000);
+            }
+            return;
+        }
+
+        api('notifications/pending').then(function (result) {
+            var notifications = result.notifications || [];
+            var shownIds = [];
+            for (var i = 0; i < notifications.length; i++) {
+                var item = notifications[i];
+                if (!item || !item.id) continue;
+                try {
+                    dispatcher.showLocal(item.title, item.body, item.type, 7000, item.id);
+                    shownIds.push(item.id);
+                } catch (e) { /* Keep failed items queued for the next login. */ }
+            }
+            if (shownIds.length) {
+                return api('notifications/ack', { method: 'POST', body: { ids: shownIds } });
+            }
+        }).catch(function () {
+            if (remainingAttempts > 0) {
+                setTimeout(function () { replayOfflineNotifications(remainingAttempts - 1); }, 5000);
+            }
+        });
+    }
+
+    setTimeout(function () { replayOfflineNotifications(15); }, 1000);
+
     function posterUrl(path, size) {
         return path ? 'https://image.tmdb.org/t/p/' + (size || 'w300') + path : '';
     }

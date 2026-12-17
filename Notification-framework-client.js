@@ -12,6 +12,7 @@
     var notifHistory = [];
     var unreadCount  = 0;
     var nextId       = 0;
+    var shownNotificationIds = {};
 
     function addToHistory(title, body, type) {
         var entry = {
@@ -553,9 +554,12 @@
     }
 
     window.NotifyDispatcher = {
-        showLocal: function(title, body, type, timeoutMs) {
+        showLocal: function(title, body, type, timeoutMs, notificationId) {
+            if (notificationId && shownNotificationIds[notificationId]) { return false; }
+            if (notificationId) { shownNotificationIds[notificationId] = true; }
             addToHistory(title, body, type || 'info');
             showToast(title, body, type || 'info', timeoutMs);
+            return true;
         },
 
         getHistory:   function() { return notifHistory.slice(); },
