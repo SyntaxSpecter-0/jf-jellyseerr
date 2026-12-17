@@ -251,7 +251,9 @@ function sendNotification(jellyfinUserId, title, text) {
     try {
         var sessions = jf.jellyfin.getSessionsForUser(jellyfinUserId) || [];
         for (var i = 0; i < sessions.length; i++) {
-            jf.jellyfin.sendMessageToSession(sessions[i].id, title, text, 5000);
+            var sessionId = sessions[i].id || sessions[i].Id;
+            if (!sessionId) continue;
+            jf.jellyfin.sendMessageToSession(sessionId, title, text, 5000);
             sent++;
         }
     } catch (e) {

@@ -510,6 +510,16 @@
     //   msg -- { MessageType: string, Data: any }
     // -------------------------------------------------------------------------
     function onWsMessage(e, msg) {
+        if (msg && msg.MessageType === 'GeneralCommand' && msg.Data && msg.Data.Name === 'DisplayMessage') {
+            var args = msg.Data.Arguments || {};
+            var title = args.Header || 'Notification';
+            var body = args.Text || '';
+            var type = /available|automatically approved/i.test(title) ? 'success' :
+                /declined/i.test(title) ? 'error' : 'info';
+            addToHistory(title, body, type);
+            showToast(title, body, type, args.TimeoutMs || DEFAULT_TIMEOUT);
+            return;
+        }
         if (msg && msg.MessageType === 'Notification') {
             var native = msg.Data || {};
             var nativeTitle = native.Header || 'Notification';
