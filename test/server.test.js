@@ -223,7 +223,7 @@ test('webhook: off by default, secret required, sends styled request notificatio
     assert.deepStrictEqual(s.w.toasts[0], {
         userId: JF_ID,
         title: 'Request available',
-        body: 'Show (2011) is now available to watch.',
+        body: '"Show (2011)" is now available to watch in Jellyfin.',
         type: 'success'
     });
     assert.ok(s.w.calls.some(c => c.url.includes('/api/v1/user?') && c.url.includes('q=bob')),
@@ -231,10 +231,10 @@ test('webhook: off by default, secret required, sends styled request notificatio
     // approved / declined get their own wording; other event types stay silent
     hook('sekret', Object.assign({}, evt, { notification_type: 'MEDIA_DECLINED' }));
     assert.deepStrictEqual([s.w.toasts[1].title, s.w.toasts[1].body, s.w.toasts[1].type],
-        ['Request declined', 'Show (2011) was declined.', 'error']);
+        ['Request declined', 'Your request for "Show (2011)" was declined by an admin.', 'error']);
     hook('sekret', Object.assign({}, evt, { notification_type: 'MEDIA_APPROVED' }));
     assert.deepStrictEqual([s.w.toasts[2].title, s.w.toasts[2].body, s.w.toasts[2].type],
-        ['Request approved', 'Show (2011) was approved and will be added soon.', 'info']);
+        ['Request approved', 'Your request for "Show (2011)" was approved and is being sent to your media manager.', 'info']);
     const before = s.w.toasts.length;
     assert.strictEqual(hook('sekret', Object.assign({}, evt, { notification_type: 'MEDIA_FAILED' })).body.ignored, true);
     assert.strictEqual(s.w.toasts.length, before);
@@ -255,7 +255,7 @@ test('webhook: falls back to Jellyfin session messages when JellyFrame reports n
     assert.deepStrictEqual(s.w.messages[0], {
         sessionId: 'session-1',
         title: 'Request approved',
-        text: 'Show (2011) was approved and will be added soon.',
+        text: 'Your request for "Show (2011)" was approved and is being sent to your media manager.',
         timeoutMs: 5000
     });
 });

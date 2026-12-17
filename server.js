@@ -279,11 +279,11 @@ function sendNotification(jellyfinUserId, title, text, type) {
 
 // Jellyseerr notification_type -> styled notification shown to the requester
 var NOTIFY_TYPES = {
-    MEDIA_AVAILABLE: { header: 'Request available', text: 'is now available to watch.', type: 'success' },
-    MEDIA_PENDING: { header: 'Request submitted', text: 'is waiting for approval.', type: 'info' },
-    MEDIA_AUTO_APPROVED: { header: 'Request approved', text: 'was automatically approved and will be added soon.', type: 'success' },
-    MEDIA_APPROVED: { header: 'Request approved', text: 'was approved and will be added soon.', type: 'info' },
-    MEDIA_DECLINED: { header: 'Request declined', text: 'was declined.', type: 'error' }
+    MEDIA_AVAILABLE: { header: 'Request available', text: '"{title}" is now available to watch in Jellyfin.', type: 'success' },
+    MEDIA_PENDING: { header: 'Request submitted', text: 'Your request for "{title}" is waiting for admin approval.', type: 'info' },
+    MEDIA_AUTO_APPROVED: { header: 'Request approved', text: 'Your request for "{title}" was automatically approved and is being sent to your media manager.', type: 'success' },
+    MEDIA_APPROVED: { header: 'Request approved', text: 'Your request for "{title}" was approved and is being sent to your media manager.', type: 'info' },
+    MEDIA_DECLINED: { header: 'Request declined', text: 'Your request for "{title}" was declined by an admin.', type: 'error' }
 };
 
 function webhookJellyfinUserId(request) {
@@ -336,8 +336,9 @@ jf.routes.post('/webhook/jellyseerr', function (req, res) {
     }
     if (!jfUserId) return res.json({ ok: true, ignored: true, reason: 'requester has no Jellyfin user' });
 
-    var title = String(body.subject || 'Your request');
-    var sent = sendNotification(jfUserId, rule.header, title + ' ' + rule.text, rule.type);
+    var title = String(body.subject || 'the title you requested');
+    var message = rule.text.replace('{title}', title);
+    var sent = sendNotification(jfUserId, rule.header, message, rule.type);
     return res.json({ ok: true, notified: sent });
 });
 
